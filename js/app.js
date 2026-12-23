@@ -9,7 +9,8 @@ const small = () => innerWidth <= 820;
 const PLAY = '<svg viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z"/></svg>', PAUSE = '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>';
 const ICON = { news: '<svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.500 9h6M7.500 12.500h6M7.500 16h3.500"/></svg>', city: '<svg viewBox="0 0 24 24"><path d="M12 3.500c4 4.800 6 7.700 6 10.500a6 6 0 0 1-12 0c0-2.800 2-5.700 6-10.500z"/></svg>' };
 
-let ch = -1, noteI = 0, wait = 0, elapsed = 0, playing = !calm, points = [], pointOn = -1, vote = -1, started = false, hover = false;
+let ch = -1, noteI = 0, wait = 0, elapsed = 0, playing = !calm, points = [], pointOn = -1, vote = -1, started = false, hover = false, note = null;
+const changed = () => window.STORY && STORY.onChange && STORY.onChange();   /* refreshes the headset panel */
 
 /* ---------- notifications ---------- */
 const read = n => 2.6 + n.text.length * .055;            /* seconds to read one note */
@@ -22,7 +23,7 @@ function notify(n) {
   if (n.src != null) { const a = make('a', '', D.sources[n.src][0]); a.href = D.sources[n.src][2]; a.target = '_blank'; a.rel = 'noopener'; b.append(a); }
   e.append(b); const box = $('notes'); [...box.children].forEach(c => c.classList.add('old')); box.prepend(e);
   [...box.children].filter(c => !c.dataset.gone).slice(small() ? 1 : 3).forEach(drop); void e.offsetWidth; e.classList.remove('new'); ping();
-  if (n.view && pointOn < 0) W3.flyTo(n.view);
+  note = n; if (n.view && pointOn < 0) W3.flyTo(n.view); changed();
 }
 $('notes').addEventListener('pointerenter', () => hover = true); $('notes').addEventListener('pointerleave', () => hover = false);
 
@@ -30,7 +31,7 @@ $('notes').addEventListener('pointerenter', () => hover = true); $('notes').addE
 D.chapters.forEach((c, i) => { const li = make('li'), b = make('button', '', c.nav); b.setAttribute('aria-label', c.title); b.onclick = () => go(i, true); li.append(b); $('chapters').append(li); });
 const tabs = [...$('chapters').querySelectorAll('button')];
 function go(i, focus) {
-  if (i < 0 || i >= D.chapters.length) return; ch = i; const c = D.chapters[i]; noteI = 0; elapsed = 0; wait = i === 0 ? 3.2 : 2.6; pointOn = -1;
+  if (i < 0 || i >= D.chapters.length) return; ch = i; const c = D.chapters[i]; note = null; noteI = 0; elapsed = 0; wait = i === 0 ? 3.2 : 2.6; pointOn = -1;
   [...$('notes').children].forEach(drop); tabs.forEach((b, k) => { b.style.setProperty('--p', k < i ? 1 : 0); k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
   body.classList.toggle('y50', c.year === 50); $('when').textContent = c.compare ? '2026 and 2050' : c.year === 26 ? 'Tunis, 2026' : 'Tunis, 2050'; $('title').textContent = c.title; $('text').textContent = c.text;
   W3.setMaint(true); W3.setYear(c.year); W3.setRain(c.rain); W3.compare(!!c.compare); if (c.id === 'meet') W3.dry(); if (c.compare) W3.soak(.42); W3.flyTo(c.view); $('split').hidden = !c.compare; rainSound();
@@ -42,6 +43,7 @@ function extra() {
   if (list && pointOn >= 0) { const p = make('p'); p.append(make('b', '', list[pointOn][0] + '. '), list[pointOn][1]); x.append(p); const b = make('button', '', 'Back to the full view'); b.onclick = () => pick(-1); x.append(b); }
   if (c.maint) { const on = W3.getMaint(), b = make('button', on ? '' : 'on', on ? 'Stop the maintenance' : 'Restart the maintenance'); b.onclick = () => { W3.setMaint(!on); setPlaying(false); W3.flyTo('limits'); extra(); $('extra').querySelector('button').focus(); }; x.append(b); if (!on) x.append(make('p', '', 'Sensors fail one after another, drains block, and the water comes back.')); }
   if (c.vote) { D.votes.forEach((v, k) => { const b = make('button', vote === k ? 'on' : '', v[0]); b.setAttribute('aria-pressed', vote === k); b.onclick = () => { vote = k; setPlaying(false); extra(); $('extra').querySelectorAll('button')[k].focus(); }; x.append(b); }); if (vote >= 0) x.append(make('p', '', D.votes[vote][1]), make('p', 'end', D.ending)); }
+  changed();
 }
 function makePoints(c) {
   points.forEach(p => p.e.remove()); points = []; const list = c.points === 'hot' ? D.hot : c.points === 'cut' ? D.cut : null; if (!list) return;
@@ -51,7 +53,7 @@ function pick(k) {
   const c = D.chapters[ch]; if (!c.points) return; pointOn = k; setPlaying(false); points.forEach((p, i) => p.e.classList.toggle('on', i === k)); extra();
   if (k < 0) return W3.flyTo(c.view); if (c.points === 'hot') return W3.flyTo(D.hot[k][3]); const p = W3.cutPoints[k]; W3.flyTo({ x: p.x, y: p.y - .6, z: 0, th: .3, ph: 1.25, r: 17 });
 }
-function setPlaying(v) { playing = v; $('play').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause the tour' : 'Play the tour'); }
+function setPlaying(v) { playing = v; $('play').innerHTML = v ? PAUSE : PLAY; $('play').setAttribute('aria-label', v ? 'Pause the tour' : 'Play the tour'); changed(); }
 const next = () => go((ch + 1) % D.chapters.length, true);
 $('play').onclick = () => { setPlaying(!playing); if (playing && pointOn >= 0) { pointOn = -1; extra(); points.forEach(p => p.e.classList.remove('on')); W3.flyTo(D.chapters[ch].view); } }; $('next').onclick = next;
 
@@ -76,7 +78,7 @@ function ping() { if (!sound) return; [880, 1320].forEach((f, i) => { const o = 
 W3.onThunder = () => { if (!sound) return; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime + .5; s.buffer = noise(4); f.type = 'lowpass'; f.frequency.value = 170; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.9, t + .08); g.gain.exponentialRampToValueAtTime(.001, t + 3.8); s.connect(f).connect(g).connect(AC.destination); s.start(t); };
 $('bSound').onclick = () => {
   sound = !sound; if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); const s = AC.createBufferSource(), f = AC.createBiquadFilter(); s.buffer = noise(5); s.loop = true; f.type = 'highpass'; f.frequency.value = 500; rainGain = AC.createGain(); rainGain.gain.value = 0; s.connect(f).connect(rainGain).connect(AC.destination); s.start(); } AC.resume();
-  $('bSound').textContent = sound ? 'Sound on' : 'Sound off'; $('bSound').setAttribute('aria-pressed', sound); rainSound();
+  $('bSound').textContent = sound ? 'Sound on' : 'Sound off'; $('bSound').setAttribute('aria-pressed', sound); rainSound(); changed();
 };
 
 /* ---------- other controls ---------- */
@@ -93,6 +95,20 @@ addEventListener('keydown', e => {
   if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); next(); } else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); go(ch - 1, true); }
   else if (k === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click(); } else if (k === 'Escape' && pointOn >= 0) pick(-1); else if (/^[1-6]$/.test(k) && points[k - 1]) pick(k - 1);
 });
+/* what the headset panel shows; its buttons press the same buttons as the page */
+window.STORY = {
+  onChange: null, start, ping, look() { const c = D.chapters[ch]; W3.flyTo(note && note.view || c.view); },
+  state() {
+    const c = D.chapters[ch], list = c.points === 'hot' ? D.hot : c.points === 'cut' ? D.cut : [], press = b => ({ label: b.textContent, on: b.classList.contains('on'), act: () => b.click() }), f = note && D.from[note.from];
+    return {
+      y50: c.year === 50, when: $('when').textContent, title: c.title, text: c.compare ? 'Choose a year and look around.' : c.points ? c.text.replace(' Drag to look around.', '') : c.text,
+      note: f && { name: f[0], role: f[1], text: note.text, img: W3.portraits[note.from] }, more: [...$('extra').querySelectorAll('p')].map(p => p.textContent),
+      buttons: [...list.map((h, k) => ({ label: k + 1 + '. ' + h[0], on: k === pointOn, act: () => pick(k) })), ...(c.compare ? [26, 50].map(y => ({ label: '20' + y, on: W3.getYear() === y, act: () => { W3.setYear(y); setPlaying(false); } })) : []), ...[...$('extra').querySelectorAll('button')].map(press)],
+      nav: [...(ch ? [{ label: 'Back', act: () => go(ch - 1) }] : []), { label: playing ? 'Pause' : 'Play', act: () => $('play').click() }, press($('next')), press($('bSound'))],
+      points: list.map((h, k) => ({ at: points[k].at, on: k === pointOn }))
+    };
+  }
+};
 setPlaying(playing); if (calm) $('play').hidden = false;
 /* without motion preferences the tour runs itself; with reduced motion, "Next" shows every note at once */
 if (calm) { const g0 = go; go = (i, f) => { g0(i, f); if (D.chapters[ch]) D.chapters[ch].notes.slice(0, 3).forEach(n => notify({ ...n, view: null })); }; }

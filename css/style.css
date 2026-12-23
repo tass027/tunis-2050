@@ -59,14 +59,14 @@ body.y50 #when{color:#a9dcff}
 #intro h1{font-size:clamp(58px,11vw,164px);line-height:.88;letter-spacing:-.045em;font-weight:700;margin-left:-.04em;white-space:nowrap}
 #intro .sub{font-size:clamp(24px,3vw,42px);font-weight:500;margin:14px 0 16px;line-height:1.1;color:#ffc987}
 #intro p{font-size:19px;max-width:38ch}
-#start{font-size:18px;padding:18px 28px;margin-top:26px}
+#start,#startVR{font-size:18px;padding:18px 28px;margin:26px 8px 0 0}#startVR{background:rgba(246,241,230,.18)}#startVR:hover{background:rgba(246,241,230,.3)}
 body:not(.intro) #intro{opacity:0;visibility:hidden}
 body.intro :is(#top,#story,#bar,#notes,#points,#split){visibility:hidden}
 
 dialog{border:0;border-radius:18px;padding:28px;width:min(580px,calc(100vw - 32px));background:var(--lime);color:var(--ink);box-shadow:0 30px 90px rgba(0,0,0,.45)}
 dialog::backdrop{background:rgba(12,24,30,.62)}
 dialog h2{font-size:28px;letter-spacing:-.02em;margin-bottom:6px}dialog ul{padding:0;margin:18px 0;list-style:none;display:grid;gap:12px}dialog a{color:var(--blue);font-weight:600;text-underline-offset:3px}dialog li span{display:block;font-size:14.5px;color:var(--soft)}
-#sources button{background:var(--ink);color:var(--lime)}
+dialog button{background:var(--ink)!important;color:var(--lime)!important}#vrInfo button{margin-top:20px}
 #fail{position:fixed;inset:0;z-index:30;background:var(--ink);display:grid;place-content:center;padding:30px;text-align:center;gap:10px}
 
 @media(max-width:820px){

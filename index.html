@@ -30,6 +30,7 @@
   <nav aria-label="Options">
     <button id="bSound" aria-pressed="false">Sound off</button>
     <button id="bSrc">Sources</button>
+    <button id="bVR">VR</button>
     <button id="bFull">Full screen</button>
   </nav>
 </header>
@@ -55,10 +56,12 @@
     <p class="sub">The day it rained</p>
     <p>Live the same storm twice: in Tunis in 2026, then in the Sponge City of 2050.</p>
     <button id="start">Enter the city</button>
+    <button id="startVR" hidden>Enter in VR</button>
   </div>
 </section>
 
 <dialog id="sources"><h2>Sources</h2><p>The characters, Yasmine and the 2050 city are fiction. The 2026 events are real.</p><ul></ul><button id="srcClose">Close</button></dialog>
+<dialog id="vrInfo"><h2>See the city in VR</h2><p>Open this page in the browser of a VR headset, such as Meta Quest, or in Chrome on an Android phone placed in a cardboard viewer. Then choose VR again. The page must be opened from its https link, not from a file.</p><button id="vrClose">Close</button></dialog>
 <div id="fail" hidden><h2>The 3D city could not load</h2><p>Check your internet connection and that WebGL is enabled in your browser, then reload this page.</p></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -68,8 +71,10 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="js/content.js"></script>
+<script src="js/textures.js"></script>
 <script src="js/people.js"></script>
 <script src="js/world.js"></script>
 <script src="js/app.js"></script>
+<script src="js/vr.js"></script>
 </body>
 </html>
