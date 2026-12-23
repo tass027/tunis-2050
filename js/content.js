@@ -58,6 +58,8 @@ window.CONTENT = {
     ['Underground tanks', 'They store water for parks and farms during droughts.', 'tanks', 'h_tanks', [['Before', 'Emptied to make room'], ['During', 'Fill with the water from the street'], ['Weak point', 'Two storms in a row leave little room']]],
     ['Citizen app', 'It sends alerts and safe routes.', 'app', 'h_app', [['Shows', 'The time of the storm and a safe way home'], ['No phone', 'Siren, radio, text message and neighbours'], ['Weak point', 'Power cuts, so sirens have their own battery']]]
   ],
+  /* what Yasmine says when the maintenance is switched off, then on */
+  worried: 'I cannot see my drains any more. Without your teams, I am blind.', relieved: 'Thank you! My sensors are back. We are a team.',
   /* the prototype's workflow: views are shown one after the other, rows are [label, text] */
   steps: [
     { time: '8:55', name: 'Detect', text: 'Every sensor sends its reading. Sensor 4 turns red: leaves and waste block the drain.', views: ['w_detect'], rows: [['Receives', 'Water level, flow and battery of each sensor'], ['Sends', 'A live map of the drains to Yasmine'], ['If it fails', 'A silent sensor is treated as a fault and checked']], note: { from: 'yasmine', text: 'Sensor 4 is red. The water cannot leave this corner.' } },

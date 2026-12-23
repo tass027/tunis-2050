@@ -306,29 +306,25 @@ const FRUIT = [0xd9772a, 0xd8b53a, 0x7d9a3f].map(h => mat(h, { roughness: .5 }))
 
 /* ---------- Yasmine: the city AI, a jasmine flower with a face, on a machmoum (Tunisian jasmine bouquet tied with red thread) ---------- */
 const yas = new T.Group(); yas.position.set(4.2, 5.4, 4); g50.add(yas);
-const petal = new T.SphereGeometry(1, 28, 18); { const p = petal.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 1; p.setXYZ(i, p.getX(i) * .42 * (.55 + .45 * Math.sin(y / 2 * PI)), y * .66, p.getZ(i) * .07 + .09 * y * y); } petal.computeVertexNormals(); }
-const leafGeo = new T.SphereGeometry(1, 20, 14); { const p = leafGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 1; p.setXYZ(i, p.getX(i) * .15 * Math.sin(Math.min(1, y / 1.7) * PI * .85 + .25), -y * .36, p.getZ(i) * .04 + .1 * y * y * .4); } leafGeo.computeVertexNormals(); }
 let talk = 0, greet = 0, mood = 0;                           /* mood 1 = worried, when the maintenance stops */
-function mascot(size) {
-  const g = new T.Group(), head = new T.Group(), body = new T.Group(), sph = new T.SphereGeometry(1, 40, 28), add = (p, geo, m, x, y, z, s, rz) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); if (s) Array.isArray(s) ? q.scale.set(...s) : q.scale.setScalar(s); q.rotation.z = rz || 0; q.castShadow = true; p.add(q); return q; };
-  const white = mat(0xffffff, { emissive: C(0xd6f0ff), emissiveIntensity: .3, roughness: .4 }), blush = mat(0xf6dfe6, { emissive: C(0xf0b8c8), emissiveIntensity: .14, roughness: .45 }), shell = mat(0xf7f5ef, { roughness: .22 }), screen = mat(0x0c2230, { roughness: .12, metalness: .3 }), green = mat(0x4f8a45, { roughness: .55 }), thread = mat(0xb3202c, { roughness: .6 }), glow = new T.MeshBasicMaterial({ color: C(0x9be8ff), toneMapped: false }), pink = mat(0xf2a0ae, { emissive: C(0xf2a0ae), emissiveIntensity: .35 });
-  const petals = [[6, 1.06, blush, -.14, .5], [6, 1, white, -.04, 0]].map(([n, k, m, z, o]) => { const r = new T.Group(); for (let i = 0; i < n; i++) { const h = new T.Group(); h.rotation.z = (i + o) * 2 * PI / n; add(h, petal, m, 0, .3, 0, k * .92); r.add(h); } r.position.z = z; head.add(r); return r; });
-  add(head, sph, shell, 0, 0, .1, [.6, .56, .5]); add(head, sph, screen, 0, -.01, .235, [.49, .4, .41]);
-  const eyes = [-1, 1].map(e => { add(head, sph, pink, e * .3, -.13, .545, [.055, .034, .03]); return add(head, sph, glow, e * .165, .06, .625, [.062, .092, .02]); });
-  const smile = add(head, new T.TorusGeometry(.1, .017, 8, 24, PI * .8), glow, 0, -.09, .632, 1, PI * 1.1), mouth = add(head, sph, glow, 0, -.14, .632, [.07, .04, .012]);
-  /* bouquet body: buds at the collar, stems wrapped in red thread */
-  add(body, new T.LatheGeometry([[.02, -1.75], [.1, -1.72], [.12, -1.45], [.17, -1.05], [.27, -.72], [.3, -.5]].map(p => new T.Vector2(...p)), 28), green, 0, 0, 0);
-  const coil = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * PI * 18, y = -1.5 + i / 160 * .52; coil.push(V(Math.cos(a) * (.125 + (y + 1.5) * .11), y, Math.sin(a) * (.125 + (y + 1.5) * .11))); } add(body, new T.TubeGeometry(new T.CatmullRomCurve3(coil), 420, .02, 6), thread, 0, 0, 0);
-  for (let i = 0; i < 22; i++) { const a = i * 2.4, r = .15 + (i % 3) * .08; add(body, sph, i % 4 ? white : blush, Math.cos(a) * r, -.56 - (i % 3) * .06, Math.sin(a) * r, [.075, .1, .075]); } add(body, sph, glow, 0, -.83, .265, [.05, .07, .03]);
-  const arms = [-1, 1].map(e => { const p = new T.Group(); p.position.set(e * .24, -.72, .04); add(p, leafGeo, green, 0, 0, 0); p.rotation.z = e * .7; body.add(p); return p; });
-  g.add(head, body); g.scale.setScalar(size);
-  return { g, head, live(q) {
-    const say = talk > 0, bl = q % 3.7 < .12 ? .08 : 1, w = greet > 0 ? 1 : 0; mouth.visible = say; smile.visible = !say; mouth.scale.y = .018 + .04 * Math.abs(Math.sin(q * 9) * Math.sin(q * 5.3 + 1)); smile.rotation.z = mix(PI * 1.1, PI * .1, mood); smile.position.y = mix(-.09, -.19, mood);
-    eyes.forEach((e, i) => { e.scale.y = .092 * bl * (1 - mood * .3); e.rotation.z = (i ? 1 : -1) * mood * .5; }); glow.color.copy(CSKY).lerp(CWARN, mood); petals.forEach((p, i) => { p.rotation.z = Math.sin(q * .6 + i) * .05; p.scale.setScalar(1 + Math.sin(q * 1.5 + i) * .015 - mood * .12); });
-    head.rotation.set(Math.sin(q * .9) * .04 + mood * .16, Math.sin(q * .5) * .12, Math.sin(q * .7) * .05); body.rotation.z = Math.sin(q * .9 + 1) * .05; arms[0].rotation.z = -.7 - Math.sin(q * 1.3) * .12; arms[1].rotation.z = mix(.7 + Math.sin(q * 1.3 + 1) * .12, 2.5 + Math.sin(q * 8) * .32, w);
-  } };
+/* Her four expressions (js/yasmine.js) are painted on one canvas, with a moving mouth and blinking eyes. The page shows this canvas in the corner; the city wraps it on a relief. */
+const YAS = window.YASMINE, yasCanvas = document.createElement('canvas'), yx = yasCanvas.getContext('2d'), yasTex = new T.CanvasTexture(yasCanvas); yasCanvas.width = YAS.w; yasCanvas.height = YAS.h; yasTex.encoding = T.sRGBEncoding; yasTex.anisotropy = 4;
+let yasKey = '', yasPose = 0, yasPop = 0; const yasImg = YAS.poses.map(p => { const i = new Image(); i.onload = () => { yasKey = ''; ren.shadowMap.needsUpdate = true; }; i.src = p.src; return i; });
+function yasPaint(q) {
+  const pose = mood > .5 ? 3 : greet > 0 ? 1 : talk > 0 || step === 3 ? 2 : 0, open = talk > 0 ? 1 + Math.round(Math.abs(Math.sin(q * 8.5) * Math.sin(q * 5.1 + 1)) * 3) : 0, shut = q % 4.1 < .13; if (pose !== yasPose) { yasPose = pose; yasPop = 1; }
+  const key = pose + '.' + open + shut; if (key === yasKey || !yasImg[pose].complete || !yasImg[pose].naturalWidth) return; yasKey = key; const p = YAS.poses[pose], im = yasImg[pose], oval = (x, y, a, b) => { yx.beginPath(); yx.ellipse(x, y, a, b, 0, 0, 7); };
+  yx.clearRect(0, 0, YAS.w, YAS.h); yx.drawImage(im, 0, 0);
+  if (open) { const [x, y, a, b] = p.mouth, k = [0, .3, .62, .95, 1.25][open]; yx.save(); oval(x, y, a + 2, b + 2); yx.clip(); yx.fillStyle = '#080c24'; yx.fillRect(x - 40, y - 40, 80, 80); yx.drawImage(im, x - a, y - b, a * 2, b * 2, x - a, y - b * k, a * 2, b * 2 * k); yx.restore(); }
+  if (shut) p.eyes.forEach(([x, y]) => { yx.fillStyle = '#080c24'; oval(x, y, 27, 27); yx.fill(); yx.strokeStyle = pose === 3 ? '#ffb43c' : '#5fe0ff'; yx.lineWidth = 5; yx.lineCap = 'round'; yx.beginPath(); yx.arc(x, y - 9, 20, .5, Math.PI - .5); yx.stroke(); });
+  yasTex.needsUpdate = true;
 }
-const CSKY = C(0x9be8ff), CWARN = C(0xffa04a), jas = mascot(1.15); yas.add(jas.g);
+const yasMat = new T.MeshStandardMaterial({ map: yasTex, emissiveMap: yasTex, emissive: C(0xffffff), emissiveIntensity: .42, color: C(0xc8c8c8), alphaTest: .4, alphaToCoverage: true, side: T.DoubleSide, roughness: .6, envMapIntensity: .7 }), yasDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: yasTex, alphaTest: .5 });
+const yasGeo = new T.PlaneGeometry(YAS.w / 170, YAS.h / 170, 50, 61).translate(0, -(YAS.h / 2 - 230) / 170, 0); { const p = yasGeo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 170, y = -p.getY(i) * 170, r = (x / 122) ** 2 + (y / 96) ** 2, hw = y < 180 ? 74 : 52 + (y - 180) * .06, c = 1 - (x / hw) ** 2; p.setZ(i, Math.max(r < 1 ? 8 + 58 * Math.sqrt(1 - r) : 0, y > 84 && c > 0 ? 40 * Math.sqrt(c) : 0, 8 - (x * x + y * y) * .0006) / 170); } yasGeo.computeVertexNormals(); }
+function mascot(size) {
+  const g = new T.Group(), b = new T.Mesh(yasGeo, yasMat); b.castShadow = true; b.customDepthMaterial = yasDepth; g.add(b);
+  return { g, live(q) { const w = greet > 0 ? Math.sin(q * 6) * .07 : 0; b.rotation.set(Math.sin(q * .9) * .03 + mood * .08, Math.sin(q * .5) * .16, Math.sin(q * .7) * .035 + w); const k = size * (1 - Math.sin(yasPop * PI) * .07); b.scale.set(size * 2 - k, k, size); } };
+}
+const jas = mascot(.98); yas.add(jas.g);
 const halo = [0, 1].map(i => { const m = new T.Mesh(new T.TorusGeometry(1.95 + i * .35, .018, 8, 96), new T.MeshBasicMaterial({ color: C(i ? 0xffd68a : 0x8fdcff), transparent: true, opacity: .8 })); m.position.y = -1.3; yas.add(m); return m; });
 /* sensors and data links */
 const SENS = [[-8.9, -9.3], [9, -9.3], [-9, 9.3], [9.1, 9.3], [-15, -14.9], [15, -15], [15, 14.9], [-15, 15]], CSEN = C(0x4cc3ff), CBAD = C(0xff3a22);
@@ -375,7 +371,7 @@ const OX = 300, flows = []; {
   [-2.4, .4, 3.2, 5.8].forEach((x, i) => flow([V(OX + x, .2, 3.56), V(OX + x + .1, -.7, 3.56), V(OX + x - .1, -1.4, 3.5), V(OX + x, -2.6, 3.2)], 5, .22 + i * .02)); flow([V(OX + 7.6, -3.6, 2.9), V(OX + 7.6, .5, 2.9), V(OX + 8.4, 1.4, 2.7), V(OX + 9, .3, 2.2)], 7, .26);
 }
 const cutWater = new T.Mesh(new T.BoxGeometry(10.6, 1, 6.6).translate(0, .5, 0), new T.MeshStandardMaterial({ color: C(0x2f86c4), transparent: true, opacity: .82, roughness: .06, normalMap: normalWater, normalScale: new T.Vector2(.1, .1) })); cutWater.position.set(OX + 1.5, -4.25, 0); cut.add(cutWater);
-const cutYas = mascot(1.1); cutYas.g.position.set(OX + 2.5, 4.9, 0); cut.add(cutYas.g);
+const cutYas = mascot(.95); cutYas.g.position.set(OX + 2.5, 4.9, 0); cut.add(cutYas.g);
 
 /* ---------- the prototype at work: what each of the eight steps adds to the scene ---------- */
 const wf = [...Array(9)].map(() => { const g = new T.Group(); g.visible = false; g50.add(g); return g; }), wfDots = [], boards = []; let step = 0, stepT = 0;
@@ -405,7 +401,7 @@ track(wf[6], [V(12, .4, -32), V(12, .4, 0), V(12, .4, 32)], 0xff4a2a, 0, 0, .13)
 [[12, 12], [12, 4]].forEach(q => { const m = new T.Mesh(new T.BoxGeometry(2.4, .3, .5), flatM(0xff4a2a, .95, { depthTest: false })), n = m.clone(); m.position.set(q[0], .6, q[1]); m.rotation.y = PI / 4; n.position.copy(m.position); n.rotation.y = -PI / 4; wf[6].add(m, n); });
 /* 7 absorb: arrows in the cutaway are the falling drops; 8 reuse: the drain is clean again */
 function setStep(n) { step = n; stepT = 0; wf.forEach((g, i) => { g.visible = i === n; }); blocked(n >= 1 && n < 6); if (n) fill = [0, .72, .72, .72, .72, .72, .2, .2, .86][n]; planOk = false; plan.redraw(planCard(false)); const tall = !vr && innerWidth / innerHeight < .8;   /* on a phone held upright, the boards sit closer to the subject */
-  tall ? plan.m.position.set(4.9, 3.75, 5.2) : plan.m.position.set(6.55, 5.35, 2.72); phone.m.position.x = tall ? 1.95 : 3.55; tall ? ways.m.position.set(-18.2, 1.06, 14.75) : ways.m.position.set(-19.3, 1.72, 14.8); }
+  tall ? plan.m.position.set(4.9, 3.75, 5.2) : plan.m.position.set(6.25, 5.35, 2.88); phone.m.position.x = tall ? 1.95 : 3.55; tall ? ways.m.position.set(-18.2, 1.06, 14.75) : ways.m.position.set(-19.3, 1.72, 14.8); }
 function workflow(dt) {
   if (!step) return; stepT += dt; const g = wf[step]; if (g.visible) boards.forEach(m => { if (m.parent === g) m.rotation.y = Math.atan2(eye.x - m.position.x, eye.z - m.position.z); });
   if (step === 1) waves.forEach(w => { const p = (t * (w.bad ? .9 : .45) + w.o) % 1; w.m.scale.setScalar(.2 + p * (w.bad ? 2.6 : 3.4)); w.m.material.opacity = (1 - p) * .9; });
@@ -421,7 +417,7 @@ const portraits = {};
 function takePortraits() {
   const pc = new T.PerspectiveCamera(24, 1, .1, 50), sc = new T.Scene(), size = 192; sc.background = C(0x9fb4bd); sc.environment = env.dry;
   const k = new T.DirectionalLight(0xffe6c8, 2.3); k.position.set(3, 3, 2.5); sc.add(k); ren.setPixelRatio(1); ren.setSize(size, size, false);
-  ren.toneMappingExposure = .72; sc.background = C(0x17405c); const f = mascot(1).g; f.position.set(0, -.12, 0); sc.add(f); pc.position.set(0, .1, 7.4); pc.lookAt(0, -.08, 0); ren.render(sc, pc); portraits.yasmine = ren.domElement.toDataURL('image/jpeg', .9);
+  portraits.yasmine = YAS.face;
   for (const id in people) portraits[id] = window.PEOPLE[id].face;
   ren.setPixelRatio(quality);
 }
@@ -502,9 +498,9 @@ function advance(raw) {
   /* people */
   for (const id in people) { const p = people[id], q = t + p.ph; let d = Math.atan2(eye.x - p.g.position.x, eye.z - p.g.position.z) - p.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); const near = Math.abs(d) < 1.9 && eye.distanceTo(p.g.position) < 16 ? clamp(d, -.75, .75) : 0; p.g.rotation.y += (p.ry + near - p.g.rotation.y) * Math.min(1, dt * 2.5); p.move.value.set(Math.sin(q * .43) * .1, Math.sin(q * .9) * .045, Math.sin(q * 1.7) * .005); }
   /* Yasmine */
-  talk = Math.max(0, talk - dt); greet = Math.max(0, greet - dt); mood += ((maint ? 0 : 1) - mood) * k; [[jas, yas.position], [cutYas, cutYas.g.position]].forEach(([m, p]) => { m.live(t); m.g.rotation.set(clamp(-(eye.y - p.y) * .05, -.4, .2), Math.atan2(eye.x - p.x, eye.z - p.z), 0, 'YXZ'); }); workflow(dt);
+  talk = Math.max(0, talk - dt); greet = Math.max(0, greet - dt); mood += ((maint ? 0 : 1) - mood) * k; [[jas, yas.position], [cutYas, cutYas.g.position]].forEach(([m, p]) => { m.live(t); m.g.rotation.set(clamp(-(eye.y - p.y) * .05, -.4, .2), Math.atan2(eye.x - p.x, eye.z - p.z), 0, 'YXZ'); }); workflow(dt); yasPop = Math.max(0, yasPop - dt * 4); yasPaint(t);
   yas.position.y = 5.4 + Math.sin(t) * .12; halo.forEach((h, i) => { h.visible = step !== 3; h.rotation.set(PI / 2 + Math.sin(t * .5 + i) * .16, Math.sin(t * .4 + i * 2) * .16, 0); h.material.opacity = maint ? .8 : .15; });
-  pulses.forEach((p, i) => { p.d.visible = maint || i % 3 === 0; p.d.position.copy(p.cv.getPoint((t * .3 + p.ph) % 1)); }); sensMat[1].emissive.copy(maint ? CSEN : CBAD); sensMat[1].emissiveIntensity = maint ? 2 : 1 + Math.sin(t * 7) * .8; drones.forEach((d, i) => { const a = t * .16 + i * 2.1, r = 17 + i * 4; d.position.set(Math.cos(a) * r, 15.5 + i + Math.sin(t + i) * .3, Math.sin(a) * r); d.rotation.y = -a; });
+  pulses.forEach((p, i) => { const f = (t * .3 + p.ph) % 1; p.d.visible = (maint || i % 3 === 0) && f < .86; p.d.position.copy(p.cv.getPoint(f)); }); sensMat[1].emissive.copy(maint ? CSEN : CBAD); sensMat[1].emissiveIntensity = maint ? 2 : 1 + Math.sin(t * 7) * .8; drones.forEach((d, i) => { const a = t * .16 + i * 2.1, r = 17 + i * 4; d.position.set(Math.cos(a) * r, 15.5 + i + Math.sin(t + i) * .3, Math.sin(a) * r); d.rotation.y = -a; });
   if (cut.visible) flows.forEach(f => { f.m.position.copy(f.c.getPoint((t * f.sp + f.o) % 1)); });
   const tx = cut.visible ? OX : 0; if (sun.target.position.x !== tx) { sun.target.position.x = tx; sun.position.x = 66 + tx; }
   if (frame % (vr ? 12 : quality > 1 ? 3 : 6) === 0) { g26.visible = mode === 26 && !comparing; g50.visible = !g26.visible; ren.shadowMap.needsUpdate = true; }
@@ -515,7 +511,7 @@ function advance(raw) {
 
 /* ---------- public interface ---------- */
 const api = window.WORLD = {
-  calm: false, onFrame: null, onThunder: null, portraits, hot: HOT, cutPoints: CUTPTS, people, setStep, street: () => lv[50], speak(sec, wave) { talk = sec; if (wave) greet = 4; },
+  calm: false, yasmine: yasCanvas, onFrame: null, onThunder: null, portraits, hot: HOT, cutPoints: CUTPTS, people, setStep, street: () => lv[50], speak(sec, wave) { talk = sec; if (wave) greet = 4; },
   engine: { ren, scene, cam, rig, eye: v => v.copy(eye), setVR(m) { vr = m; if (!m) size(); } },
   flyTo, strike, setYear(m) { mode = m; }, getYear: () => mode, setRain(v) { raining = v; nextBolt = Math.max(nextBolt, t + 2.5); }, isRaining: () => raining, setMaint(v) { maint = v; }, getMaint: () => maint,
   compare(v) { comparing = v; }, setSplit(v) { split = clamp(v, .04, .96); }, setShift(px, py) { shift = Math.round(px); shiftY = Math.round(py || 0); size(); },

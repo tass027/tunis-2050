@@ -17,7 +17,16 @@ const read = n => 2.6 + n.text.length * .055;            /* seconds to read one 
 const STEP = 13;                                          /* seconds per workflow step */
 const total = c => c.steps ? 2.6 + D.steps.length * STEP : 4.5 + c.notes.reduce((s, n) => s + read(n), 0) + (c.notes.length ? 4 : 9);
 function drop(e) { if (e.dataset.gone) return; e.dataset.gone = 1; e.classList.add('out'); setTimeout(() => e.remove(), calm ? 0 : 450); }
+/* Yasmine speaks from the bottom right corner; in a headset, and in the step where she stands next to the plan, she speaks in the city instead */
+const guide = $('guide'); guide.append(W3.yasmine);
+const hush = () => guide.classList.remove('on');
+function place() { guide.style.bottom = small() ? innerHeight - $('story').getBoundingClientRect().top + 4 + 'px' : ''; }
+if (window.ResizeObserver) new ResizeObserver(place).observe($('story'));
 function notify(n) {
+  if (n.from === 'yasmine' && stepOn !== 2 && !(window.STORY && STORY.onChange)) {
+    [...$('notes').children].forEach(drop); guide.firstElementChild.textContent = n.text; place(); guide.classList.add('on'); ping(); W3.speak(read(n) * .8, n.wave); note = n; if (n.view && pointOn < 0) W3.flyTo(n.view === 'hello' ? 'yasmine' : n.view); return changed();
+  }
+  hush();
   const [name, role] = D.from[n.from], e = make('article', 'note new ' + n.from);
   if (W3.portraits[n.from]) { const i = make('img'); i.src = W3.portraits[n.from]; i.alt = ''; e.append(i); } else { const i = make('span', 'ic'); i.innerHTML = ICON[n.from]; e.append(i); }
   const b = make('div'); b.append(make('b', '', name), make('small', '', role), make('p', '', n.text));
@@ -26,14 +35,14 @@ function notify(n) {
   [...box.children].filter(c => !c.dataset.gone).slice(small() ? 1 : 3).forEach(drop); void e.offsetWidth; e.classList.remove('new'); ping();
   if (n.from === 'yasmine') W3.speak(read(n) * .8, n.wave); note = n; if (n.view && pointOn < 0) W3.flyTo(n.view); changed();
 }
-$('notes').addEventListener('pointerenter', () => hover = true); $('notes').addEventListener('pointerleave', () => hover = false);
+[$('notes'), guide].forEach(b => { b.addEventListener('pointerenter', () => hover = true); b.addEventListener('pointerleave', () => hover = false); });
 
 /* ---------- chapters ---------- */
 D.chapters.forEach((c, i) => { const li = make('li'), b = make('button', '', c.nav); b.setAttribute('aria-label', c.title); b.onclick = () => go(i, true); li.append(b); $('chapters').append(li); });
 const tabs = [...$('chapters').querySelectorAll('button')];
 function go(i, focus) {
   if (i < 0 || i >= D.chapters.length) return; ch = i; const c = D.chapters[i]; note = null; noteI = 0; elapsed = 0; wait = i === 0 ? 3.2 : 2.6; pointOn = -1;
-  [...$('notes').children].forEach(drop); tabs.forEach((b, k) => { b.style.setProperty('--p', k < i ? 1 : 0); k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
+  [...$('notes').children].forEach(drop); hush(); tabs.forEach((b, k) => { b.style.setProperty('--p', k < i ? 1 : 0); k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'); });
   body.classList.toggle('y50', c.year === 50); $('when').textContent = c.compare ? '2026 and 2050' : c.year === 26 ? 'Tunis, 2026' : 'Tunis, 2050'; $('title').textContent = c.title; $('text').textContent = c.text;
   W3.setMaint(true); W3.setYear(c.year); W3.setRain(c.rain); W3.compare(!!c.compare); stepOn = -1; W3.setStep(0); body.classList.toggle('wf', !!c.steps); layout(); if (c.id === 'meet') W3.dry(); if (c.compare) W3.soak(.42); W3.flyTo(c.view); $('split').hidden = !c.compare; rainSound();
   makePoints(c); extra(); if (c.steps) showStep(0); $('next').textContent = i === D.chapters.length - 1 ? 'Start again' : 'Next'; if (focus) $('title').focus({ preventScroll: true });
@@ -55,7 +64,7 @@ function extra() {
   if (c.steps && stepOn >= 0) stepCard(x);
   const list = c.points === 'hot' ? D.hot : c.points === 'cut' ? D.cut : null;
   if (list && pointOn >= 0) { const q = list[pointOn], p = make('div', 'step'); p.append(make('h3', '', q[0]), make('p', '', q[1])); if (q[4]) p.append(spec(q[4])); x.append(p); const b = make('button', '', 'Back to the full view'); b.onclick = () => pick(-1); x.append(b); }
-  if (c.maint) { const on = W3.getMaint(), b = make('button', on ? '' : 'on', on ? 'Stop the maintenance' : 'Restart the maintenance'); b.onclick = () => { W3.setMaint(!on); setPlaying(false); W3.flyTo('limits'); extra(); $('extra').querySelector('button').focus(); }; x.append(b); if (!on) x.append(make('p', '', 'Sensors fail one after another, drains block, and the water comes back.')); }
+  if (c.maint) { const on = W3.getMaint(), b = make('button', on ? '' : 'on', on ? 'Stop the maintenance' : 'Restart the maintenance'); b.onclick = () => { W3.setMaint(!on); setPlaying(false); W3.flyTo('limits'); extra(); notify({ from: 'yasmine', text: on ? D.worried : D.relieved }); $('extra').querySelector('button').focus(); }; x.append(b); if (!on) x.append(make('p', '', 'Sensors fail one after another, drains block, and the water comes back.')); }
   if (c.vote) { D.votes.forEach((v, k) => { const b = make('button', vote === k ? 'on' : '', v[0]); b.setAttribute('aria-pressed', vote === k); b.onclick = () => { vote = k; setPlaying(false); extra(); $('extra').querySelectorAll('button')[k].focus(); }; x.append(b); }); if (vote >= 0) x.append(make('p', '', D.votes[vote][1]), make('p', 'end', D.ending)); }
   changed();
 }
