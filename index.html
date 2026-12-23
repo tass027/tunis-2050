@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunis 2050: The Day It Rained</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="An interactive 3D story: live the same storm twice, in Tunis in 2026 and in the Sponge City of 2050.">
+<meta name="theme-color" content="#14262e">
+<meta property="og:title" content="Tunis 2050: The Day It Rained">
+<meta property="og:description" content="Live the same storm twice, in Tunis in 2026 and in the Sponge City of 2050.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fa8'/%3E%3Cpath d='M16 5c5 6 8 10 8 14a8 8 0 0 1-16 0c0-4 3-8 8-14z' fill='%23f6f1e6'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="intro">
+<div id="stage" aria-hidden="true"></div>
+<div id="shade"></div>
+
+<div id="split" hidden>
+  <span class="yr a">2026</span><span class="yr b">2050</span>
+  <input id="range" type="range" min="4" max="96" value="50" aria-label="Move between 2026 and 2050">
+  <i id="line"></i>
+</div>
+<div id="points"></div>
+
+<header id="top">
+  <strong>Tunis 2050</strong>
+  <nav aria-label="Options">
+    <button id="bSound" aria-pressed="false">Sound off</button>
+    <button id="bSrc">Sources</button>
+    <button id="bFull">Full screen</button>
+  </nav>
+</header>
+
+<section id="notes" aria-live="polite" aria-label="Notifications"></section>
+
+<main id="story">
+  <p id="when"></p>
+  <h2 id="title" tabindex="-1"></h2>
+  <p id="text"></p>
+  <div id="extra"></div>
+</main>
+
+<nav id="bar" aria-label="Chapters">
+  <button id="play" aria-label="Pause the tour"></button>
+  <ol id="chapters"></ol>
+  <button id="next">Next</button>
+</nav>
+
+<section id="intro">
+  <div>
+    <h1>Tunis 2050</h1>
+    <p class="sub">The day it rained</p>
+    <p>Live the same storm twice: in Tunis in 2026, then in the Sponge City of 2050.</p>
+    <button id="start">Enter the city</button>
+  </div>
+</section>
+
+<dialog id="sources"><h2>Sources</h2><p>The characters, Yasmine and the 2050 city are fiction. The 2026 events are real.</p><ul></ul><button id="srcClose">Close</button></dialog>
+<div id="fail" hidden><h2>The 3D city could not load</h2><p>Check your internet connection and that WebGL is enabled in your browser, then reload this page.</p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="js/content.js"></script>
+<script src="js/world.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
