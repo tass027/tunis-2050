@@ -257,66 +257,36 @@ const tram = bus(g50, mat(0xf3f1ea, { roughness: .25, metalness: .2 }), 9); tram
 
 /* ---------- characters ---------- */
 const fabric = canvas(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); for (let i = 0; i < 128; i += 2) { x.fillStyle = `rgba(0,0,0,${.12 + Math.random() * .1})`; x.fillRect(i, 0, 1, h); x.fillRect(0, i, w, 1); } }, false); fabric.repeat.set(6, 6);
-const cloth = h => mat(h, { bumpMap: fabric, bumpScale: .006, roughness: .9 });
-const gauss = (x, y, cx, cy, sx, sy) => Math.exp(-((x - cx) ** 2 / (2 * sx * sx) + (y - cy) ** 2 / (2 * sy * sy)));
-function headGeo(o) {
-  const g = new T.SphereGeometry(1, 72, 56), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = Math.max(0, z), ax = Math.abs(x);
-    let X = x * .76, Y = y * 1.02, Z = z * .86;
-    if (y < 0) { X *= 1 - .34 * Math.pow(-y, 1.6) * o.jaw; Z *= 1 - .1 * -y; if (z < 0) Z *= 1 - .35 * -y; }
-    if (f > 0) {
-      Z += f * (.30 * gauss(x, y, 0, -.17, .085, .1) + .15 * gauss(x, y, 0, .03, .06, .17) + .09 * gauss(ax, y, .1, -.2, .05, .05)); /* nose */
-      Z -= f * .13 * gauss(ax, y, .32, .09, .14, .1);            /* eye sockets */
-      Z += f * .05 * gauss(ax, y, .3, .3, .2, .06);              /* brow */
-      Z += f * .06 * gauss(ax, y, .42, -.22, .16, .16);          /* cheeks */
-      Z += f * (.055 * gauss(x, y, 0, -.43, .15, .035) + .06 * gauss(x, y, 0, -.53, .13, .04) - .03 * gauss(x, y, 0, -.48, .17, .014)); /* lips */
-      Z += f * .1 * gauss(x, y, 0, -.8, .17, .12);               /* chin */
-    }
-    p.setXYZ(i, X, Y, Z);
-  }
-  g.computeVertexNormals(); return g;
-}
-const tube = (pts, r, m, n) => new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), n || 20, r, 12), m);
-const limb = (pts, r0, r1, m) => { const c = new T.CatmullRomCurve3(pts), n = 24, k = 16, g = new T.TubeGeometry(c, n, 1, k), p = g.attributes.position; for (let i = 0; i <= n; i++) { const o = c.getPointAt(i / n), r = mix(r0, r1, i / n); for (let j = 0; j <= k; j++) { const q = i * (k + 1) + j; p.setXYZ(q, o.x + (p.getX(q) - o.x) * r, o.y + (p.getY(q) - o.y) * r, o.z + (p.getZ(q) - o.z) * r); } } return new T.Mesh(g, m); };
+/* The four characters: each image is wrapped on a front and a back relief built from its outline (js/people.js). */
 const people = {};
+const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+const picture = (src, srgb) => { const x = new T.Texture(), i = new Image(); i.onload = () => { x.image = i; x.needsUpdate = true; ren.shadowMap.needsUpdate = true; }; i.src = src; if (srgb) x.encoding = T.sRGBEncoding; x.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); return x; };
 function person(id, o) {
-  const g = new T.Group(), add = (geo, m, x, y, z, s, p) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); if (s) Array.isArray(s) ? q.scale.set(...s) : q.scale.setScalar(s); (p || g).add(q); return q; };
-  const skin = mat(o.skin, { roughness: .55 }), top = cloth(o.top), legs = cloth(o.legs || 0x2b3340), sph = new T.SphereGeometry(1, 28, 20), hair = mat(o.hair, { roughness: .6 });
-  /* body */
-  const prof = o.dress ? [[.31, .1], [.29, .5], [.245, .9], [.225, 1.05], [.235, 1.2], [.236, 1.31], [.215, 1.375], [.15, 1.43], [.062, 1.47]] : [[.222, .79], [.222, .86], [.203, 1], [.215, 1.16], [.232, 1.3], [.218, 1.37], [.15, 1.425], [.062, 1.47]];
-  add(new T.LatheGeometry(prof.map(p => new T.Vector2(p[0] * (o.wide || 1), p[1])), 40), top, 0, 0, 0, [1, 1, .66]);
-  if (!o.dress) [-1, 1].forEach(s => g.add(limb([V(s * .095, .9, 0), V(s * .1, .48, .015), V(s * .105, .07, -.01)], .092, .064, legs)));
-  [-1, 1].forEach(s => add(sph, mat(o.shoe || 0x2a221d, { roughness: .5 }), s * .11, .05, .05, [.065, .05, .14]));
-  const arm = s => { const a = new T.Group(); a.position.set(s * .206 * (o.wide || 1), 1.335, 0); a.add(limb([V(0, 0, 0), V(s * .06, -.12, 0), V(s * .078, -.27, -.01), V(s * .075, -.38, .03), V(s * .055, -.52, .1)], .066, .043, top)); add(sph, top, 0, .004, 0, [.066, .066, .068], a); add(sph, skin, s * .054, -.56, .125, [.036, .062, .04], a); add(sph, skin, s * .02, -.55, .15, [.014, .035, .016], a); g.add(a); return a; };
-  const L = arm(-1), R = arm(1); add(new T.CylinderGeometry(.056, .066, .16, 18), skin, 0, 1.5, 0);
-  /* head: built at radius 1, scaled down */
-  const h = new T.Group(); h.position.set(0, 1.68, .01); h.scale.setScalar(.138); g.add(h);
-  add(headGeo({ jaw: o.jaw || 1 }), skin, 0, 0, 0, 1, h); [-1, 1].forEach(s => add(sph, skin, s * .75, -.03, -.05, [.09, .2, .13], h));
-  const eyeW = mat(0xf5f1ea, { roughness: .2 }), iris = mat(o.eye || 0x3b2415, { roughness: .1 }), lids = [];
-  [-1, 1].forEach(s => { add(sph, eyeW, s * .29, .08, .655, [.125, .125, .1], h); add(sph, iris, s * .285, .08, .72, [.062, .064, .045], h); add(sph, M.dark, s * .284, .08, .748, [.03, .031, .022], h); add(sph, new T.MeshBasicMaterial({ color: 0xffffff }), s * .284 + .024, .105, .768, .011, h);
-    const lid = add(new T.SphereGeometry(1, 24, 12, 0, 7, 0, PI / 2), skin, s * .29, .085, .655, [.138, .138, .115], h); lid.rotation.x = .14; lids.push(lid);
-    const lash = tube([V(s * .16, .1, .755), V(s * .29, .19, .775), V(s * .43, .1, .7)], .012, M.dark, 12); h.add(lash);
-    h.add(tube([V(s * .13, .31, .82), V(s * .3, .39, .79), V(s * .5, .31, .63)], o.brow || .026, hair, 12)); });
-  const lip = mat(o.lip || 0x9c5347, { roughness: .45 }); h.add(tube([V(-.21, -.455, .77), V(-.08, -.462, .865), V(0, -.47, .875), V(.08, -.462, .865), V(.21, -.455, .77)], .02, lip, 20)); add(sph, lip, 0, -.525, .84, [.135, .036, .05], h);
-  o.extra && o.extra({ g, h, add, sph, hair, skin, top, L, R });
-  g.traverse(q => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); g.position.set(o.x, .02, o.z); g.rotation.y = o.ry; g.scale.setScalar(1.0); city.add(g);
-  people[id] = { g, h, L, R, lids, ph: rnd() * 9, pos: V(o.x, 1.95, o.z), view: o.view };
+  const D = window.PEOPLE[id], z = bytes(D.z), a = bytes(D.a), m = bytes(D.m), gw = D.gw, gh = D.gh, u = D.H / (D.h - 10), cx = (D.p[0][0] + D.p[1][0]) / 2, n = gw * gh;
+  const P = new Float32Array(n * 3), B = new Float32Array(n * 3), uv = new Float32Array(n * 2), arm = new Float32Array(n), F = [], K = [];
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const k = j * gw + i, px = i / (gw - 1) * D.w, py = j / (gh - 1) * D.h, w = (a[k] - 128) / 127, q = D.p[w > 0 ? 0 : 1], r = w * o.arms, c = Math.cos(r), e = Math.sin(r), dx = px - q[0], dy = q[1] - py;
+    const x = (q[0] + dx * c - dy * e - cx) * u, y = (D.h - 4 - q[1] + dx * e + dy * c) * u, d = z[k] / 1.8 * u * .85, f = Math.abs(w) * .05;
+    P.set([x, y, d + f], k * 3); B.set([x, y, -d + f], k * 3); uv.set([i / (gw - 1), 1 - j / (gh - 1)], k * 2); arm[k] = w;
+    if (i < gw - 1 && j < gh - 1 && m[k] && m[k + 1] && m[k + gw] && m[k + gw + 1]) { F.push(k, k + gw, k + 1, k + 1, k + gw, k + gw + 1); K.push(k, k + 1, k + gw, k + 1, k + gw + 1, k + gw); }
+  }
+  const g = new T.Group(), alpha = picture(D.alpha), move = { value: new T.Vector3() }, neck = (D.h - 4 - D.neck) * u, sh = (D.h - 4 - D.p[0][1]) * u;
+  [[P, F, D.map], [B, K, D.back]].forEach(([pos, ix, src]) => {
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setAttribute('arm', new T.BufferAttribute(arm, 1)); geo.setIndex(ix); geo.computeVertexNormals();
+    const mt = new T.MeshStandardMaterial({ map: picture(src, true), alphaMap: alpha, alphaTest: .25, alphaToCoverage: true, side: T.DoubleSide, roughness: .85, envMapIntensity: .8 });
+    /* x: head turn, y: arm swing, z: breathing */
+    mt.onBeforeCompile = s => { s.uniforms.move = move; s.vertexShader = 'attribute float arm;uniform vec3 move;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hd = smoothstep(${(neck - .06).toFixed(3)}, ${(neck + .06).toFixed(3)}, position.y) * move.x; transformed.xz = mat2(cos(hd), -sin(hd), sin(hd), cos(hd)) * transformed.xz;
+      transformed.z += (position.y - ${sh.toFixed(3)}) * arm * move.y; transformed.z += smoothstep(.95, 1.2, position.y) * (1. - smoothstep(1.2, 1.4, position.y)) * move.z;`); };
+    const q = new T.Mesh(geo, mt); q.castShadow = q.receiveShadow = true; q.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, alphaMap: alpha, alphaTest: .4 }); g.add(q);
+  });
+  g.position.set(o.x, .02, o.z); g.rotation.y = o.ry; city.add(g);
+  people[id] = { g, move, ry: o.ry, ph: rnd() * 9, pos: V(o.x, D.H + .2, o.z), view: o.view };
 }
-const cap = (r, t) => new T.SphereGeometry(r, 40, 24, 0, 2 * PI, 0, t);
-person('amira', { x: 2.7, z: 8.75, ry: .1, skin: 0xd9a27e, top: 0xd99b2b, legs: 0x2c4a70, hair: 0x2a1a12, lip: 0xb05a55, jaw: 1.1, view: [2.3, 1.45, 8.7, .32, 1.42, 4.2], extra: ({ g, h, add, sph, hair }) => {
-  const s = add(cap(1, 1.25), hair, 0, .1, -.1, [.86, 1.06, .95], h); s.rotation.x = -.42; add(sph, hair, 0, -.35, -.42, [.8, 1.15, .52], h); add(sph, hair, 0, -1.35, -.5, [.72, .9, .3], h); [-1, 1].forEach(e => { h.add(tube([V(e * .1, .98, .5), V(e * .66, .55, .5), V(e * .8, -.3, .22), V(e * .74, -1.3, .15)], .13, hair, 30)); });
-  const bag = cloth(0x23405f); add(sph, bag, 0, 1.18, -.21, [.17, .23, .11]); [-1, 1].forEach(e => g.add(tube([V(e * .12, 1.43, -.06), V(e * .135, 1.36, .13), V(e * .15, 1.1, .16), V(e * .19, .98, -.05)], .02, bag))); add(new T.TorusGeometry(.085, .035, 10, 24), cloth(0xf0e9da), 0, 1.45, .01).rotation.x = PI / 2; } });
-person('fatma', { x: -18.2, z: 15.3, ry: PI, skin: 0xcf9b77, top: 0x2f64a4, hair: 0xbdb5aa, dress: 1, wide: 1.12, brow: .02, view: [-18.2, 1.42, 15.2, PI + .35, 1.42, 4.2], extra: ({ g, h, add, sph }) => {
-  const sc = cloth(0xf2ece0), v = add(cap(1, 1.32), sc, 0, .06, -.1, [.92, 1.14, 1.02], h); v.rotation.x = -.45; h.add(tube([V(0, 1.0, .5), V(.62, .62, .5), V(.8, -.1, .32), V(.62, -.85, .4), V(0, -1.12, .52), V(-.62, -.85, .4), V(-.8, -.1, .32), V(-.62, .62, .5), V(0, 1.0, .5)], .13, sc, 60)); add(sph, sc, 0, -.35, -.36, [.88, 1.1, .66], h); add(new T.LatheGeometry([[.09, .25], [.17, .14], [.255, 0], [.29, -.12]].map(p => new T.Vector2(...p)), 36), sc, 0, 1.33, 0, [1, 1, .75]);
-  const gm = M.gold; [-1, 1].forEach(e => { add(new T.TorusGeometry(.2, .016, 10, 32), gm, e * .29, .06, .86, 1, h); h.add(tube([V(e * .49, .08, .85), V(e * .76, .08, .1)], .013, gm, 4)); }); h.add(tube([V(-.09, .08, .87), V(0, .12, .98), V(.09, .08, .87)], .014, gm, 6)); for (let i = 0; i < 5; i++) add(sph, gm, 0, .98 - i * .12, .162 + i * .012, .012); } });
-person('hedi', { x: 9.0, z: .6, ry: -PI / 2, skin: 0xbd835b, top: 0x24364f, legs: 0x1f2a3a, hair: 0x2c211b, wide: 1.14, jaw: .7, brow: .036, view: [9.0, 1.45, .6, -PI / 2 - .3, 1.42, 4.2], extra: ({ h, add, sph, hair }) => {
-  const n = cloth(0x1b2b42); add(new T.CylinderGeometry(.98, .8, .36, 40), n, 0, .72, -.05, 1, h); add(cap(.98, PI / 2), n, 0, .89, -.05, [1, .22, 1], h); add(new T.CylinderGeometry(.82, .82, .16, 40), M.dark, 0, .53, -.04, [1, 1, 1.04], h); const vz = add(new T.CylinderGeometry(.72, .72, .05, 32, 1, false, -PI / 2, PI), M.dark, 0, .47, .5, [1, 1, .85], h); vz.rotation.x = .22; add(sph, M.gold, 0, .74, .84, [.13, .13, .05], h); add(sph, hair, 0, .02, -.3, [.77, .7, .62], h);
-  [-1, 1].forEach(e => h.add(tube([V(0, -.34, .93), V(e * .14, -.36, .9), V(e * .3, -.45, .76)], .055, hair, 14))); const w = cloth(0xf4f1ea); const col = add(new T.TorusGeometry(.075, .022, 8, 24), w, 0, 1.45, .012); col.rotation.x = PI / 2 - .2; add(sph, w, 0, 1.33, .12, [.045, .11, .035]); add(sph, mat(0x7c1f24), 0, 1.31, .148, [.017, .1, .012]); [0, 1, 2].forEach(i => add(sph, M.gold, .05, 1.17 - i * .09, .145, .011)); } });
-person('sami', { x: 3.4, z: -15.2, ry: 0, skin: 0xb27a55, top: 0xf1ece1, legs: 0x4a4038, hair: 0x251a14, wide: 1.06, jaw: .8, brow: .034, view: [3.4, 1.45, -15.2, .32, 1.42, 4.2], extra: ({ h, g, add, sph, hair }) => {
-  const r = mat(0x9c1f2a, { roughness: .95 }); add(new T.CylinderGeometry(.66, .78, .62, 40), r, 0, .84, -.08, 1, h); add(cap(.66, PI / 2), r, 0, 1.15, -.08, [1, .16, 1], h); add(sph, hair, 0, .08, -.3, [.78, .72, .62], h);
-  const bd = headGeo({ jaw: .8 }), p = bd.attributes.position, ix = [], src = bd.index.array; for (let i = 0; i < src.length; i += 3) { let ok = true; for (let k = 0; k < 3; k++) { const x = Math.abs(p.getX(src[i + k])), y = p.getY(src[i + k]), z = p.getZ(src[i + k]); if (!(y < -.38 + Math.max(0, x - .3) * .95 && z > -.1) || (x < .23 && y > -.6 && y < -.4)) ok = false; } if (ok) ix.push(src[i], src[i + 1], src[i + 2]); } bd.setIndex(ix); add(bd, hair, 0, -.012, .012, 1.035, h); h.add(tube([V(-.28, -.46, .77), V(-.12, -.35, .9), V(0, -.34, .93), V(.12, -.35, .9), V(.28, -.46, .77)], .034, hair, 16));
-  const ap = cloth(0xb4603a); const a = new T.CylinderGeometry(.215, .24, .72, 24, 1, true, -1.05, 2.1); ap.side = T.DoubleSide; add(a, ap, 0, .93, .015, [1.05, 1, .74]); [-1, 1].forEach(e => g.add(tube([V(e * .13, 1.28, .125), V(e * .12, 1.42, .07), V(e * .07, 1.46, -.06)], .014, ap))); } });
+person('amira', { x: 2.7, z: 8.75, ry: .1, arms: .26, view: [2.3, 1.18, 8.7, .32, 1.42, 4.2] });
+person('fatma', { x: -18.2, z: 15.3, ry: PI, arms: .16, view: [-18.2, 1.12, 15.2, PI + .35, 1.42, 4.2] });
+person('hedi', { x: 9.0, z: .6, ry: -PI / 2, arms: .26, view: [9.0, 1.25, .6, -PI / 2 - .3, 1.42, 4.2] });
+person('sami', { x: 3.4, z: -15.2, ry: 0, arms: .24, view: [3.4, 1.2, -15.2, .32, 1.42, 4.2] });
 /* Sami's stall */
 [0, 1, 2].forEach(i => { base.box(.8, .42, .55, M.wood, 1 + i * .85 - .6, .3, -15.5); for (let k = 0; k < 10; k++) base.add(new T.SphereGeometry(.085, 10, 8), [M.terracotta, M.gold, M.grass][i], .14 + i * .85 + (k % 5) * .13, .56, -15.62 + Math.floor(k / 5) * .16); });
 
@@ -373,13 +343,13 @@ const OX = 300, flows = []; {
 const cutWater = new T.Mesh(new T.BoxGeometry(10.6, 1, 6.6).translate(0, .5, 0), new T.MeshStandardMaterial({ color: C(0x2f86c4), transparent: true, opacity: .82, roughness: .06, normalMap: normalWater, normalScale: new T.Vector2(.1, .1) })); cutWater.position.set(OX + 1.5, -4.25, 0); cut.add(cutWater);
 const cutFlower = flower(.8); cutFlower.position.set(OX + 2.5, 5.2, 0); cut.add(cutFlower);
 
-/* ---------- portraits for the notifications, rendered from the 3D characters ---------- */
+/* ---------- portraits for the notifications ---------- */
 const portraits = {};
 function takePortraits() {
   const pc = new T.PerspectiveCamera(24, 1, .1, 50), sc = new T.Scene(), size = 192; sc.background = C(0x9fb4bd); sc.environment = env.dry;
   const k = new T.DirectionalLight(0xffe6c8, 2.3); k.position.set(3, 3, 2.5); sc.add(k); ren.setPixelRatio(1); ren.setSize(size, size, false);
-  const bg = { amira: 0xe0bb72, fatma: 0x86a9cd, hedi: 0xc3cdd2, sami: 0xd59d7e, yasmine: 0x17405c }; ren.toneMappingExposure = .72;
-  for (const id in bg) { sc.background = C(bg[id]); const y = id === 'yasmine', o = y ? flower(1) : people[id].g, par = o.parent, p = o.position.clone(), r = o.rotation.y; o.position.set(0, 0, 0); o.rotation.y = y ? 0 : .12; sc.add(o); y ? pc.position.set(0, 0, 9.5) : pc.position.set(.12, 1.7, 1.65); pc.lookAt(0, y ? 0 : 1.655, 0); ren.render(sc, pc); portraits[id] = ren.domElement.toDataURL('image/jpeg', .9); sc.remove(o); if (par) { par.add(o); o.position.copy(p); o.rotation.y = r; } }
+  ren.toneMappingExposure = .72; sc.background = C(0x17405c); const f = flower(1); f.position.set(0, 0, 0); sc.add(f); pc.position.set(0, 0, 9.5); pc.lookAt(0, 0, 0); ren.render(sc, pc); portraits.yasmine = ren.domElement.toDataURL('image/jpeg', .9);
+  for (const id in people) portraits[id] = window.PEOPLE[id].face;
   ren.setPixelRatio(quality);
 }
 
@@ -455,7 +425,7 @@ function advance(raw) {
   const slowCity = clamp(1 - lv[50] * 5, 0, 1); moving.forEach(c => { c.s += c.dir * c.v * dt * slowCity; if (c.s > 33) c.s = -33; if (c.s < -33) c.s = 33; const lane = c.lane + c.dir * (c.axis ? 1.25 : -1.25) * -1; c.axis ? c.o.position.set(lane, 0, c.s) : c.o.position.set(c.s, 0, lane); c.o.rotation.y = c.axis ? (c.dir > 0 ? -PI / 2 : PI / 2) : (c.dir > 0 ? 0 : PI); c.o.visible = !(c.axis && c.lane > 0 && Math.abs(c.s - tram.position.z) < 7); });
   tram.position.z = ((t * 2.6 * 1 + 29) % 58) - 29;
   /* people */
-  for (const id in people) { const p = people[id], q = t + p.ph; p.g.scale.y = 1 + Math.sin(q * 1.7) * .004; p.h.rotation.set(Math.sin(q * .6) * .05, Math.sin(q * .43) * .2, Math.sin(q * .37) * .04); p.L.rotation.x = Math.sin(q * .9) * .06; p.R.rotation.x = -Math.sin(q * .8) * .06; const bl = q % 4.1 < .13; p.lids.forEach(l => l.rotation.x = bl ? 1.35 : .14); }
+  for (const id in people) { const p = people[id], q = t + p.ph; let d = Math.atan2(cam.position.x - p.g.position.x, cam.position.z - p.g.position.z) - p.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); const near = Math.abs(d) < 1.9 && cam.position.distanceTo(p.g.position) < 16 ? clamp(d, -.75, .75) : 0; p.g.rotation.y += (p.ry + near - p.g.rotation.y) * Math.min(1, dt * 2.5); p.move.value.set(Math.sin(q * .43) * .1, Math.sin(q * .9) * .045, Math.sin(q * 1.7) * .005); }
   /* Yasmine */
   jas.lookAt(cam.position); jas.rotateZ(t * .15); cutFlower.lookAt(cam.position); cutFlower.rotateZ(t * .15); yas.position.y = 5.4 + Math.sin(t) * .12; halo.forEach((h, i) => { h.rotation.set(t * (.3 + i * .2), t * .24 + i, 0); h.material.opacity = maint ? .8 : .15; });
   pulses.forEach((p, i) => { p.d.visible = maint || i % 3 === 0; p.d.position.copy(p.cv.getPoint((t * .3 + p.ph) % 1)); }); sensMat[1].emissive.copy(maint ? CSEN : CBAD); sensMat[1].emissiveIntensity = maint ? 2 : 1 + Math.sin(t * 7) * .8; drones.forEach((d, i) => { const a = t * .16 + i * 2.1, r = 17 + i * 4; d.position.set(Math.cos(a) * r, 15.5 + i + Math.sin(t + i) * .3, Math.sin(a) * r); d.rotation.y = -a; });
