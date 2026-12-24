@@ -271,27 +271,35 @@ const fabric = canvas(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRe
 const people = {};
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const picture = (src, srgb) => { const x = new T.Texture(), i = new Image(); i.onload = () => { x.image = i; x.needsUpdate = true; ren.shadowMap.needsUpdate = true; }; i.src = src; if (srgb) x.encoding = T.sRGBEncoding; x.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); return x; };
-function person(id, o) {
-  const D = window.PEOPLE[id], z = bytes(D.z), a = bytes(D.a), m = bytes(D.m), gw = D.gw, gh = D.gh, u = D.H / (D.h - 10), cx = (D.p[0][0] + D.p[1][0]) / 2, n = gw * gh;
+/* one relief; `show` dissolves one pose (js/poses.js) into another: 0 to 1 when it arrives, -1 to 0 when it leaves, with the opposite grain so that there is no hole */
+function figure(D, arms, move, show) {
+  const z = bytes(D.z), a = D.a ? bytes(D.a) : new Uint8Array(z.length).fill(128), m = bytes(D.m), gw = D.gw, gh = D.gh, u = D.H / (D.h - 10), cx = (D.p[0][0] + D.p[1][0]) / 2, n = gw * gh;
   const P = new Float32Array(n * 3), B = new Float32Array(n * 3), uv = new Float32Array(n * 2), arm = new Float32Array(n), F = [], K = [];
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const k = j * gw + i, px = i / (gw - 1) * D.w, py = j / (gh - 1) * D.h, w = (a[k] - 128) / 127, q = D.p[w > 0 ? 0 : 1], r = w * o.arms, c = Math.cos(r), e = Math.sin(r), dx = px - q[0], dy = q[1] - py;
+    const k = j * gw + i, px = i / (gw - 1) * D.w, py = j / (gh - 1) * D.h, w = (a[k] - 128) / 127, q = D.p[w > 0 ? 0 : 1], r = w * arms, c = Math.cos(r), e = Math.sin(r), dx = px - q[0], dy = q[1] - py;
     const x = (q[0] + dx * c - dy * e - cx) * u, y = (D.h - 4 - q[1] + dx * e + dy * c) * u, d = z[k] / 1.8 * u * .85, f = Math.abs(w) * .05;
     P.set([x, y, d + f], k * 3); B.set([x, y, -d + f], k * 3); uv.set([i / (gw - 1), 1 - j / (gh - 1)], k * 2); arm[k] = w;
     if (i < gw - 1 && j < gh - 1 && m[k] && m[k + 1] && m[k + gw] && m[k + gw + 1]) { F.push(k, k + gw, k + 1, k + 1, k + gw, k + gw + 1); K.push(k, k + 1, k + gw, k + 1, k + gw + 1, k + gw); }
   }
-  const g = new T.Group(), alpha = picture(D.alpha), move = { value: new T.Vector3() }, neck = (D.h - 4 - D.neck) * u, sh = (D.h - 4 - D.p[0][1]) * u;
+  const g = new T.Group(), alpha = picture(D.alpha), neck = (D.h - 4 - D.neck) * u, sh = (D.h - 4 - D.p[0][1]) * u;
   [[P, F, D.map], [B, K, D.back]].forEach(([pos, ix, src]) => {
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setAttribute('arm', new T.BufferAttribute(arm, 1)); geo.setIndex(ix); geo.computeVertexNormals();
     const mt = new T.MeshStandardMaterial({ map: picture(src, true), alphaMap: alpha, alphaTest: .25, alphaToCoverage: true, side: T.DoubleSide, roughness: .85, envMapIntensity: .8 });
     /* x: head turn, y: arm swing, z: breathing */
-    mt.onBeforeCompile = s => { s.uniforms.move = move; s.vertexShader = 'attribute float arm;uniform vec3 move;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    mt.onBeforeCompile = s => { s.uniforms.move = move; if (show) { s.uniforms.show = show; s.fragmentShader = 'uniform float show;\n' + s.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+      float gr = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); if (show >= 0. ? gr >= show : gr < 1. + show) discard;`); } s.vertexShader = 'attribute float arm;uniform vec3 move;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float hd = smoothstep(${(neck - .06).toFixed(3)}, ${(neck + .06).toFixed(3)}, position.y) * move.x; transformed.xz = mat2(cos(hd), -sin(hd), sin(hd), cos(hd)) * transformed.xz;
       transformed.z += (position.y - ${sh.toFixed(3)}) * arm * move.y; transformed.z += smoothstep(.95, 1.2, position.y) * (1. - smoothstep(1.2, 1.4, position.y)) * move.z;`); };
     const q = new T.Mesh(geo, mt); q.castShadow = q.receiveShadow = true; q.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, alphaMap: alpha, alphaTest: .4 }); g.add(q);
   });
+  return g;
+}
+function person(id, o) {
+  const D = window.PEOPLE[id], move = { value: new T.Vector3() }, g = new T.Group(), looks = {};
+  const add = (k, d, arms) => { const show = { value: k ? 0 : 1 }, m = figure(d, arms, move, show); m.visible = !k; g.add(m); looks[k || 'stand'] = { m, show }; };
+  add('', D, o.arms); for (const k in window.POSES[id]) add(k, window.POSES[id][k], 0);
   g.position.set(o.x, .02, o.z); g.rotation.y = o.ry; city.add(g);
-  people[id] = { g, move, ry: o.ry, ph: rnd() * 9, pos: V(o.x, D.H + .2, o.z), view: o.view };
+  people[id] = { g, looks, now: 'stand', move, ry: o.ry, ph: rnd() * 9, pos: V(o.x, D.H + .2, o.z), view: o.view };
 }
 person('amira', { x: 2.7, z: 8.75, ry: .1, arms: .26, view: [2.3, 1.18, 8.7, .32, 1.42, 4.2] });
 person('fatma', { x: -18.2, z: 15.3, ry: PI, arms: .16, view: [-18.2, 1.12, 15.2, PI + .35, 1.42, 4.2] });
@@ -497,6 +505,10 @@ function advance(raw) {
   tram.position.z = ((t * 2.6 * 1 + 29) % 58) - 29;
   /* people */
   for (const id in people) { const p = people[id], q = t + p.ph; let d = Math.atan2(eye.x - p.g.position.x, eye.z - p.g.position.z) - p.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); const near = Math.abs(d) < 1.9 && eye.distanceTo(p.g.position) < 16 ? clamp(d, -.75, .75) : 0; p.g.rotation.y += (p.ry + near - p.g.rotation.y) * Math.min(1, dt * 2.5); p.move.value.set(Math.sin(q * .43) * .1, Math.sin(q * .9) * .045, Math.sin(q * 1.7) * .005); }
+  /* everyone lives the day: they wait, the rain starts, the flood soaks them; in 2050 they get the alert and smile */
+  const want = api.pose || (mode === 26 && !comparing ? (!raining && lv[26] < .04 ? 'stand' : lv[26] < .2 && raining ? 'before' : 'rain') : step === 4 ? 'phone' : 'happy');
+  for (const id in people) { const p = people[id]; if (want !== p.now) { p.now = want; ren.shadowMap.needsUpdate = true; }
+    for (const k in p.looks) { const q = p.looks[k], s = q.show, v = clamp(Math.abs(s.value) + (k === want ? 1 : -1) * dt * 5, 0, 1); s.value = k === want ? v : -v; q.m.visible = v > 0; } }
   /* Yasmine */
   talk = Math.max(0, talk - dt); greet = Math.max(0, greet - dt); mood += ((maint ? 0 : 1) - mood) * k; [[jas, yas.position], [cutYas, cutYas.g.position]].forEach(([m, p]) => { m.live(t); m.g.rotation.set(clamp(-(eye.y - p.y) * .05, -.4, .2), Math.atan2(eye.x - p.x, eye.z - p.z), 0, 'YXZ'); }); workflow(dt); yasPop = Math.max(0, yasPop - dt * 4); yasPaint(t);
   yas.position.y = 5.4 + Math.sin(t) * .12; halo.forEach((h, i) => { h.visible = step !== 3; h.rotation.set(PI / 2 + Math.sin(t * .5 + i) * .16, Math.sin(t * .4 + i * 2) * .16, 0); h.material.opacity = maint ? .8 : .15; });
@@ -511,7 +523,7 @@ function advance(raw) {
 
 /* ---------- public interface ---------- */
 const api = window.WORLD = {
-  calm: false, yasmine: yasCanvas, onFrame: null, onThunder: null, portraits, hot: HOT, cutPoints: CUTPTS, people, setStep, street: () => lv[50], speak(sec, wave) { talk = sec; if (wave) greet = 4; },
+  calm: false, pose: null, yasmine: yasCanvas, onFrame: null, onThunder: null, portraits, hot: HOT, cutPoints: CUTPTS, people, setStep, street: () => lv[50], speak(sec, wave) { talk = sec; if (wave) greet = 4; },
   engine: { ren, scene, cam, rig, eye: v => v.copy(eye), setVR(m) { vr = m; if (!m) size(); } },
   flyTo, strike, setYear(m) { mode = m; }, getYear: () => mode, setRain(v) { raining = v; nextBolt = Math.max(nextBolt, t + 2.5); }, isRaining: () => raining, setMaint(v) { maint = v; }, getMaint: () => maint,
   compare(v) { comparing = v; }, setSplit(v) { split = clamp(v, .04, .96); }, setShift(px, py) { shift = Math.round(px); shiftY = Math.round(py || 0); size(); },

@@ -45,6 +45,7 @@ Plain HTML, CSS and JavaScript with [Three.js](https://threejs.org) r128. The bu
 | `js/content.js` | All the text and sources |
 | `js/world.js` | The 3D city, weather and camera |
 | `js/people.js` | The four characters: images, outlines and relief |
+| `js/poses.js` | Their other poses: first rain, flood, alert and 2050 |
 | `js/yasmine.js` | The four expressions of Yasmine |
 | `js/textures.js` | The surface images |
 | `js/vr.js` | Headset mode (WebXR) |
